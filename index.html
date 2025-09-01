@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Research Support Interactive Sitemap</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+.node circle { fill: #999; cursor: pointer; }
+.node text { font: 12px sans-serif; }
+.link { fill: none; stroke: #555; stroke-opacity: 0.4; stroke-width: 1.5px; }
+</style>
+</head>
+<body>
+<h2>Research Support – Interactive Sitemap</h2>
+<svg id="tree"></svg>
+
+<script>
+// ==== JSON DATA GENERATED FROM YOUR EXCEL ====
+var data = REPLACE_WITH_JSON_TREE;
+
+// ==== TREE CONFIGURATION ====
+const width = 1200, dx = 20, dy = 200;
+const tree = d3.tree().nodeSize([dx, dy]);
+const diagonal = d3.linkHorizontal().x(d => d.y).y(d => d.x);
+
+const root = d3.hierarchy(data);
+root.x0 = 0;
+root.y0 = 0;
+root.children.forEach(collapse); // collapse children initially
+
+const svg = d3.select("#tree")
+  .attr("width", width)
+  .attr("height", 800)
+  .attr("viewBox", [-dy/3, -dx, width, 800])
+  .style("font", "12px sans-serif");
+
+const gLink = svg.append("g")
+  .attr("fill", "none")
+  .attr("stroke", "#555")
+  .attr("stroke-opacity", 0.4)
+  .attr("stroke-width", 1.5);
+
+const gNode = svg.append("g")
+  .attr("cursor", "pointer")
+  .attr("pointer-events", "all");
+
+update(root);
+
+function update(source) {
+  const nodes = root.descendants().reverse();
+  const links = root.links();
+
+  tree(root);
+
+  let node = gNode.selectAll("g")
+    .data(nodes, d => d.id || (d.id = ++i));
+
+  const nodeEnter = node.enter().append("g")
+    .attr("transform", d => `translate(${source.y0},${source.x0})`)
+    .on("click", (event, d) => {
+      if (d.children) {
+        d._children = d.children;
+        d.children = null;
+      } else {
+        d.children = d._children;
+        d._children = null;
+      }
+      update(d);
+      if (d.data.url) window.open(d.data.url, "_blank");
+    });
+
+  nodeEnter.append("circle")
+    .attr("r", 4)
+    .attr("fill", d => d._children ? "#555" : "#999");
+
+  nodeEnter.append("text")
+    .attr("dy", "0.31em")
+    .attr("x", d => d._children ? -8 : 8)
+    .attr("text-anchor", d => d._children ? "end" : "start")
+    .text(d => d.data.name);
+
+  const nodeUpdate = nodeEnter.merge(node)
+    .transition()
+    .duration(500)
+    .attr("transform", d => `translate(${d.y},${d.x})`);
+
+  nodeUpdate.select("circle")
+    .attr("fill", d => d._children ? "#555" : "#999");
+
+  const nodeExit = node.exit
